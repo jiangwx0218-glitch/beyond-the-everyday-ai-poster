@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>日常以外 · AI 海报生成器 | Beyond the Everyday</title>
+<meta name="description" content="输入一件日常小事，AI 帮你画成一张手绘水彩风海报。免费、无需注册、不收集任何数据。SLAY HACKS 2026 参赛作品。">
+<style>
+  :root{
+    --paper:#FFF7E8; --paper2:#FFFDF6; --ink:#3A2E22; --ink-soft:#7A6A58;
+    --orange:#E85D3D; --yellow:#F5B841; --teal:#2A9D8F; --blue:#3E7CB1;
+    --line:#EAD9BE; --card:#FFFFFF; --shadow:0 6px 24px rgba(58,46,34,.10);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    background:var(--paper);
+    background-image:radial-gradient(#F3E3C2 1px, transparent 1px);
+    background-size:22px 22px;
+    color:var(--ink); line-height:1.6; min-height:100vh;
+  }
+  .wrap{max-width:620px; margin:0 auto; padding:20px 16px 48px;}
+  header{text-align:center; padding:14px 0 6px;}
+  .badge{
+    display:inline-block; font-size:12px; letter-spacing:.14em; color:#fff;
+    background:var(--orange); border-radius:999px; padding:4px 12px;
+    box-shadow:2px 2px 0 rgba(58,46,34,.25); transform:rotate(-1.5deg);
+  }
+  h1{font-size:34px; letter-spacing:.06em; margin:12px 0 2px; color:var(--ink);}
+  h1 .dot{color:var(--orange);}
+  .sub{color:var(--ink-soft); font-size:15px;}
+  .sub b{color:var(--teal);}
+  .en{font-size:11px; letter-spacing:.28em; color:#B09B7E; text-transform:uppercase; margin-top:2px;}
+
+  .card{
+    background:var(--card); border:2px solid var(--ink); border-radius:18px 20px 18px 22px;
+    box-shadow:var(--shadow); padding:18px; margin-top:18px;
+  }
+  .card h2{font-size:16px; margin-bottom:10px;}
+  .card h2 span{color:var(--orange);}
+  .hint{font-size:13px; color:var(--ink-soft); margin-bottom:10px;}
+
+  /* preset examples */
+  .examples{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+  .example{
+    border:2px dashed var(--line); border-radius:14px; padding:12px 8px; text-align:center;
+    cursor:pointer; background:var(--paper2); transition:transform .12s ease, border-color .12s ease, background .12s ease;
+    font-size:14px;
+  }
+  .example:hover{transform:translateY(-2px) rotate(-.5deg); border-color:var(--orange); background:#FFF1DC;}
+  .example.active{border-style:solid; border-color:var(--orange); background:#FFEED6;}
+  .example .ico{font-size:26px; line-height:1.2; display:block; margin-bottom:4px;}
+  .example small{display:block; font-size:11px; color:var(--ink-soft); margin-top:2px;}
+
+  .chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{
+    border:2px solid var(--ink); background:#fff; border-radius:999px; padding:6px 13px;
+    font-size:13px; cursor:pointer; transition:all .12s ease; font-family:inherit; color:var(--ink);
+  }
+  .chip:hover{transform:translateY(-1px);}
+  .chip.active{background:var(--yellow); box-shadow:2px 2px 0 rgba(58,46,34,.35);}
+
+  .field{margin-top:14px;}
+  .field label{display:block; font-size:13px; font-weight:700; margin-bottom:6px;}
+  .field label span{color:var(--ink-soft); font-weight:400;}
+  input[type=text]{
+    width:100%; font-size:16px; font-family:inherit; color:var(--ink);
+    border:2px solid var(--ink); border-radius:12px; padding:12px 14px; background:var(--paper2);
+    outline:none;
+  }
+  input[type=text]:focus{border-color:var(--orange); box-shadow:0 0 0 3px rgba(232,93,61,.18);}
+
+  .seg{display:flex; gap:8px; flex-wrap:wrap;}
+  .seg button{
+    flex:1; min-width:88px; font-family:inherit; font-size:14px; cursor:pointer;
+    border:2px solid var(--ink); background:#fff; border-radius:12px; padding:9px 6px; color:var(--ink);
+  }
+  .seg button.active{background:var(--teal); color:#fff; box-shadow:2px 2px 0 rgba(58,46,34,.3);}
+
+  .go{
+    width:100%; margin-top:18px; font-family:inherit; font-size:18px; font-weight:700; letter-spacing:.1em;
+    color:#fff; background:var(--orange); border:2px solid var(--ink); border-radius:14px;
+    padding:14px; cursor:pointer; box-shadow:3px 3px 0 rgba(58,46,34,.35);
+    transition:transform .1s ease, box-shadow .1s ease;
+  }
+  .go:hover{transform:translateY(-1px);}
+  .go:active{transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(58,46,34,.35);}
+  .go:disabled{opacity:.55; cursor:wait; transform:none;}
+  .fineprint{text-align:center; font-size:12px; color:var(--ink-soft); margin-top:10px;}
+
+  /* result */
+  #result{display:none;}
+  .poster-frame{
+    border:2px solid var(--ink); border-radius:14px; overflow:hidden; background:#F6EEDD;
+    position:relative; min-height:320px; display:flex; align-items:center; justify-content:center;
+  }
+  .poster-frame img{width:100%; height:auto; display:block;}
+  .loading{padding:48px 16px; text-align:center; color:var(--ink-soft);}
+  .loading .brush{font-size:40px; animation:bob 1s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg);}50%{transform:translateY(-8px) rotate(5deg);}}
+  .loading p{margin-top:10px; font-size:14px;}
+  .loading small{display:block; margin-top:4px; font-size:12px; color:#B09B7E;}
+  .caption{margin-top:14px; text-align:center;}
+  .caption .cn{font-size:19px; font-weight:700; letter-spacing:.04em;}
+  .caption .en{font-size:13px; color:var(--ink-soft); letter-spacing:.06em; margin-top:2px;}
+  .caption .src{font-size:11px; color:#B09B7E; margin-top:6px;}
+  .actions{display:flex; gap:10px; margin-top:14px;}
+  .actions button{
+    flex:1; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer;
+    border:2px solid var(--ink); border-radius:12px; padding:11px 6px; background:#fff; color:var(--ink);
+  }
+  .actions button.primary{background:var(--yellow); box-shadow:2px 2px 0 rgba(58,46,34,.3);}
+  .actions button:active{transform:translate(1px,1px); box-shadow:none;}
+  .err{
+    display:none; margin-top:12px; background:#FDECEA; border:2px solid #D96A5F; color:#8C2F26;
+    border-radius:12px; padding:10px 12px; font-size:13px;
+  }
+
+  /* gallery */
+  #gallery{display:none;}
+  .thumbs{display:flex; gap:10px; overflow-x:auto; padding-bottom:4px;}
+  .thumbs figure{flex:0 0 96px; cursor:pointer;}
+  .thumbs img{width:96px; height:128px; object-fit:cover; border:2px solid var(--ink); border-radius:10px; display:block;}
+  .thumbs figcaption{font-size:11px; color:var(--ink-soft); text-align:center; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+  .steps{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; text-align:center; font-size:13px;}
+  .steps b{display:block; font-size:22px; color:var(--orange);}
+  footer{margin-top:26px; text-align:center; font-size:12px; color:var(--ink-soft); line-height:1.9;}
+  footer a{color:var(--teal);}
+  @media (max-width:480px){
+    h1{font-size:29px;}
+    .examples{grid-template-columns:repeat(3,1fr); gap:8px;}
+    .example{font-size:13px; padding:10px 4px;}
+    .steps{font-size:12px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">SLAY HACKS 2026 · 参赛作品</span>
+    <h1>日常以外<span class="dot">。</span></h1>
+    <div class="en">Beyond the Everyday</div>
+    <p class="sub">把一件日常小事，画成一张海报。<b>免费 · 无需注册 · 不收集任何数据</b></p>
+  </header>
+
+  <!-- presets -->
+  <section class="card">
+    <h2><span>①</span> 点一个例子，或者写你自己的</h2>
+    <div class="examples" id="examples"></div>
+    <div class="field">
+      <label for="moment">你的日常小事 <span>（一句话就好）</span></label>
+      <input type="text" id="moment" maxlength="40" placeholder="比如：阳台上的一杯咖啡" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>更多小事</label>
+      <div class="chips" id="moreChips"></div>
+    </div>
+  </section>
+
+  <!-- style + mood -->
+  <section class="card">
+    <h2><span>②</span> 选风格和心情</h2>
+    <div class="field">
+      <label>画风</label>
+      <div class="seg" id="styleSeg"></div>
+    </div>
+    <div class="field">
+      <label>心情</label>
+      <div class="seg" id="moodSeg"></div>
+    </div>
+    <button class="go" id="goBtn">生成我的海报 🎨</button>
+    <p class="fineprint">点一下就开画 · 图片由 Pollinations 免费生成 · 每次都不一样</p>
+    <div class="err" id="errBox"></div>
+  </section>
+
+  <!-- result -->
+  <section class="card" id="result">
+    <h2><span>③</span> 你的海报好了</h2>
+    <div class="poster-frame" id="posterFrame">
+      <div class="loading" id="loadingBox">
+        <div class="brush">🖌️</div>
+        <p id="loadingText">正在画画，请稍等…</p>
+        <small id="loadingSub">水彩刚铺开，颜色还在晕开</small>
+      </div>
+      <img id="posterImg" alt="AI 生成的日常以外海报" style="display:none">
+    </div>
+    <div class="caption" id="captionBox" style="display:none">
+      <div class="cn" id="capCn"></div>
+      <div class="en" id="capEn"></div>
+      <div class="src" id="capSrc"></div>
+    </div>
+    <div class="actions" id="actionBtns" style="display:none">
+      <button class="primary" id="dlBtn">⬇ 下载海报</button>
+      <button id="againBtn">↻ 再画一张</button>
+    </div>
+  </section>
+
+  <!-- gallery -->
+  <section class="card" id="gallery">
+    <h2><span>④</span> 今天画过的</h2>
+    <div class="thumbs" id="thumbs"></div>
+    <p class="hint" style="margin:8px 0 0">只存在这一次打开里，关掉页面就没了，我们不上传、不保存你的任何东西。</p>
+  </section>
+
+  <!-- how it works -->
+  <section class="card">
+    <h2>怎么做出来的</h2>
+    <div class="steps">
+      <div><b>1</b>写下一件<br>日常小事</div>
+      <div><b>2</b>AI 画成<br>水彩风海报</div>
+      <div><b>3</b>配一句双语<br>文案，下载带走</div>
+    </div>
+    <p class="hint" style="margin-top:12px">图片：Pollinations 免费图片 API（flux 模型），提示词按“手绘水彩 + 扁平风 + 明亮高饱和撞色”写；文案：优先用 Pollinations 文字 API 生成，失败时用本地文案库兜底，保证每次都有。全部调用都在你的浏览器里完成，没有服务器，没有账号。</p>
+  </section>
+
+  <footer>
+    日常以外 BEYOND THE EVERYDAY<br>
+    图片生成：<a href="https://pollinations.ai" target="_blank" rel="noopener">Pollinations.ai</a>（免费、无需 key）· 本页不收集任何数据<br>
+    参赛：SLAY HACKS 2026 · Best Beginner Hack
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- data ---------- */
+const PRESETS = [
+  { id:"balcony", ico:"☕", zh:"阳台咖啡", moment:"阳台上的一杯咖啡",
+    en:"a cup of coffee on a sunny balcony in the morning, steam rising, potted plants, city view",
+    capZh:"先喝一杯，再去面对今天", capEn:"One cup first, then face the day." },
+  { id:"seaside", ico:"🌅", zh:"海边写生", moment:"海边写生",
+    en:"sketching by the seaside at sunset, easel and watercolor palette on the beach, gentle waves",
+    capZh:"阳光很好，先画下来", capEn:"The light is beautiful — paint it first." },
+  { id:"rain", ico:"☔", zh:"雨天等公交", moment:"雨天等公交",
+    en:"waiting for the bus on a rainy day, holding an umbrella, raindrops, puddles reflecting warm street light",
+    capZh:"雨下着，伞撑着，人走着", capEn:"Rain falls, umbrella up, keep walking." },
+  { id:"midnight", ico:"🌙", zh:"深夜改稿", moment:"深夜改稿",
+    en:"revising drafts late at night at a desk with a warm lamp, papers, pens and a mug",
+    capZh:"改完这一版就睡", capEn:"One more draft, then sleep." },
+  { id:"store", ico:"🍢", zh:"深夜便利店", moment:"深夜便利店",
+    en:"a cozy convenience store late at night, warm glowing light, steaming oden pot, quiet street outside",
+    capZh:"加完班，来碗热的", capEn:"After overtime, something warm." },
+  { id:"market", ico:"💐", zh:"菜市场买花", moment:"菜市场买花",
+    en:"buying a bouquet of fresh flowers at a lively morning wet market, vendors and colorful stalls",
+    capZh:"今天，给家里带束花", capEn:"Today, bring flowers home." },
+];
+const FEATURED = ["balcony","seaside","rain"];
+const STYLES = [
+  { id:"watercolor", label:"水彩手绘", en:"hand-painted watercolor illustration, soft brush strokes, paper texture" },
+  { id:"flat", label:"扁平插画", en:"flat vector illustration, clean shapes, minimal details, poster style" },
+  { id:"storybook", label:"暖调绘本", en:"warm cozy storybook illustration, soft glowing light, gentle colors" },
+];
+const MOODS = [
+  { id:"warm", label:"温暖", en:"warm and heartwarming atmosphere",
+    caps:[["今天的这一件小事，也值得留一页","Today's little moment deserves a page of its own."],
+          ["日常里的小事，画下来就值得","Small everyday moments are worth keeping, once painted."]] },
+  { id:"calm", label:"平静", en:"calm and peaceful atmosphere",
+    caps:[["慢一点，也没关系","Slower is fine too."],
+          ["安安静静的，就是一天里最好的部分","The quiet part is the best part of the day."]] },
+  { id:"cheerful", label:"元气", en:"cheerful and energetic atmosphere, bright sunshine",
+    caps:[["阳光很好，先画下来","The light is beautiful — paint it first."],
+          ["又是元气满满的一天","Another day, full of energy."]] },
+  { id:"night", label:"深夜", en:"quiet late-night atmosphere, gentle loneliness, warm lights",
+    caps:[["夜深了，灯还亮着","It is late, but the light is still on."],
+          ["深夜的这一刻，只属于自己","This late-night moment belongs to me alone."]] },
+];
+/* tiny Chinese -> English helper for free text */
+const DICT = [
+  ["菜市场","morning wet market"],["便利店","convenience store"],["阳台","balcony"],["海边","seaside"],
+  ["写生","sketching"],["改稿","revising drafts"],["等公交","waiting for the bus"],["买花","buying flowers"],
+  ["咖啡","coffee"],["雨天","rainy day"],["深夜","late at night"],["雨","rain"],["花","flowers"],
+  ["猫","a cat"],["狗","a dog"],["书","a book"],["灯","a warm lamp"],["月亮","the moon"],
+  ["星星","stars"],["早餐","breakfast"],["面包","bread"],["茶","a cup of tea"],["公园","a park"],
+  ["散步","taking a walk"],["骑车","cycling"],["做饭","cooking"],["海","the sea"],
+  ["公交","bus stop"],["市场","market"],["学校","school"],["回家","going home"],
+];
+function translateZh(text){
+  let out = text;
+  for (const [zh,en] of DICT) out = out.split(zh).join(" " + en + " ");
+  return out.replace(/\s+/g," ").trim() || "an everyday small moment";
+}
+
+/* ---------- state ---------- */
+let selPreset = PRESETS[0];
+let selStyle = STYLES[0];
+let selMood = MOODS[0];
+let current = null; // {blob, url, zh, en, moment, seed}
+const history = [];
+
+/* ---------- build UI ---------- */
+const $ = id => document.getElementById(id);
+const exBox = $("examples"), chipsBox = $("moreChips");
+PRESETS.forEach(p=>{
+  if (FEATURED.includes(p.id)){
+    const d = document.createElement("div");
+    d.className = "example" + (p.id===selPreset.id ? " active":"");
+    d.dataset.id = p.id;
+    d.innerHTML = `<span class="ico">${p.ico}</span>${p.zh}<small>${p.moment}</small>`;
+    d.onclick = ()=>{ pickPreset(p.id); };
+    exBox.appendChild(d);
+  }
+  const c = document.createElement("button");
+  c.className = "chip" + (p.id===selPreset.id ? " active":"");
+  c.dataset.id = p.id; c.textContent = p.zh;
+  c.onclick = ()=>{ pickPreset(p.id); };
+  chipsBox.appendChild(c);
+});
+function renderSeg(box, items, sel, onPick){
+  box.innerHTML = "";
+  items.forEach(it=>{
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = it.label;
+    if (it.id===sel.id) b.classList.add("active");
+    b.onclick = ()=>{ onPick(it); renderSeg(box, items, it, onPick); };
+    box.appendChild(b);
+  });
+}
+renderSeg($("styleSeg"), STYLES, selStyle, it=>{ selStyle = it; });
+renderSeg($("moodSeg"), MOODS, selMood, it=>{ selMood = it; });
+function pickPreset(id){
+  selPreset = PRESETS.find(p=>p.id===id);
+  $("moment").value = selPreset.moment;
+  document.querySelectorAll(".example,.chip").forEach(el=>{
+    el.classList.toggle("active", el.dataset.id===id);
+  });
+}
+$("moment").addEventListener("input", e=>{
+  const v = e.target.value.trim();
+  document.querySelectorAll(".example,.chip").forEach(el=>{
+    el.classList.toggle("active", !!v && PRESETS.find(p=>p.id===el.dataset.id)?.moment===v);
+  });
+});
+pickPreset("balcony");
+
+/* ---------- pollinations ---------- */
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+function imageUrl(promptEn, seed, model){
+  const q = new URLSearchParams({ width:"768", height:"1024", seed:String(seed), nologo:"true" });
+  if (model) q.set("model", model);
+  return "https://image.pollinations.ai/prompt/" + encodeURIComponent(promptEn) + "?" + q.toString();
+}
+async function fetchImage(promptEn, seed, setStatus){
+  // try flux first (spec), fall back to default model on rate limit
+  const tries = [
+    { model:"flux", label:"flux" },
+    { model:null,  label:"默认模型" },
+  ];
+  let lastErr = null;
+  for (let i=0;i<tries.length;i++){
+    const url = imageUrl(promptEn, seed, tries[i].model);
+    setStatus(i===0 ? "正在画画，请稍等…" : "换个画笔继续画…", i===0 ? "水彩刚铺开，颜色还在晕开" : "刚才排队的人有点多，正在重试");
+    try{
+      const ctrl = new AbortController();
+      const t = setTimeout(()=>ctrl.abort(), 90000);
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (res.status === 402){
+        let retry = 45;
+        try{ const j = await res.clone().json(); const m = /Retry after (\d+)s/.exec(j?.error?.message||""); if (m) retry = +m[1]; }catch(e){}
+        if (i===0){
+          setStatus("排队的人有点多，45 秒后继续…", "免费额度每 45 秒一张，正在等一轮");
+          await sleep((retry+2)*1000);
+          continue;
+        }
+        throw new Error("free limit");
+      }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const blob = await res.blob();
+      if (!blob.type.startsWith("image/")) throw new Error("not an image");
+      return { blob, url };
+    }catch(err){ lastErr = err; }
+  }
+  throw lastErr || new Error("image failed");
+}
+async function fetchCaption(momentZh, mood){
+  const q = `Write one short poetic caption in Chinese (under 15 characters) and one in English (under 12 words) about this everyday moment: "${momentZh}". Mood: ${mood.en}. Reply with exactly two lines, Chinese first, English second, no extra text.`;
+  try{
+    const ctrl = new AbortController();
+    const t = setTimeout(()=>ctrl.abort(), 20000);
+    const res = await fetch("https://text.pollinations.ai/" + encodeURIComponent(q) + "?model=openai", { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const txt = (await res.text()).trim();
+    const lines = txt.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,2);
+    if (lines.length >= 2) return { zh: lines[0], en: lines[1], ai:true };
+    if (lines.length === 1) return { zh: lines[0], en: "", ai:true };
+    throw new Error("empty");
+  }catch(e){ return null; }
+}
+function localCaption(preset, mood, seed){
+  if (preset) return { zh: preset.capZh, en: preset.capEn, ai:false };
+  const arr = mood.caps;
+  const c = arr[seed % arr.length];
+  return { zh: c[0], en: c[1], ai:false };
+}
+
+/* ---------- generate ---------- */
+$("goBtn").addEventListener("click", generate);
+$("againBtn").addEventListener("click", generate);
+async function generate(){
+  const momentZh = $("moment").value.trim();
+  if (!momentZh){
+    showErr("先写一件日常小事，或者点一个例子。");
+    $("moment").focus();
+    return;
+  }
+  hideErr();
+  const btn = $("goBtn");
+  btn.disabled = true; btn.textContent = "画画中…";
+  $("result").style.display = "block";
+  $("loadingBox").style.display = "block";
+  $("posterImg").style.display = "none";
+  $("captionBox").style.display = "none";
+  $("actionBtns").style.display = "none";
+  $("result").scrollIntoView({ behavior:"smooth", block:"nearest" });
+
+  const preset = PRESETS.find(p=>p.moment===momentZh) || null;
+  const enMoment = preset ? preset.en : translateZh(momentZh);
+  const promptEn = `${enMoment}, ${selStyle.en}, ${selMood.en}, bright saturated colors, orange red, yellow, teal, everyday small moment, cozy, poster composition, no text, no words`;
+  const seed = Math.floor(Math.random()*1e6);
+  const setStatus = (t,s)=>{ $("loadingText").textContent = t; $("loadingSub").textContent = s; };
+
+  try{
+    const [img, cap] = await Promise.all([
+      fetchImage(promptEn, seed, setStatus),
+      fetchCaption(momentZh, selMood),
+    ]);
+    const caption = cap || localCaption(preset, selMood, seed);
+    const url = URL.createObjectURL(img.blob);
+    current = { blob: img.blob, url, zh: caption.zh, en: caption.en, moment: momentZh, seed };
+
+    const im = $("posterImg");
+    im.onload = ()=>{
+      $("loadingBox").style.display = "none";
+      im.style.display = "block";
+      $("capCn").textContent = "“" + caption.zh + "”";
+      $("capEn").textContent = caption.en;
+      $("capSrc").textContent = caption.ai ? "文案由 AI 现写 · 图片由 Pollinations 生成" : "文案来自本地文案库 · 图片由 Pollinations 生成";
+      $("captionBox").style.display = "block";
+      $("actionBtns").style.display = "flex";
+      btn.disabled = false; btn.textContent = "生成我的海报 🎨";
+      pushHistory();
+    };
+    im.onerror = ()=>{ throw new Error("image decode failed"); };
+    im.src = url;
+  }catch(err){
+    console.error(err);
+    $("loadingBox").style.display = "none";
+    showErr("这次没画出来，可能是网络或免费额度排队。请等半分钟再点一次“生成我的海报”。（" + (err?.message||"网络错误") + "）");
+    btn.disabled = false; btn.textContent = "生成我的海报 🎨";
+  }
+}
+function showErr(msg){ const e=$("errBox"); e.textContent = msg; e.style.display="block"; }
+function hideErr(){ $("errBox").style.display="none"; }
+
+/* ---------- download (canvas composite) ---------- */
+$("dlBtn").addEventListener("click", async ()=>{
+  if (!current) return;
+  const btn = $("dlBtn");
+  btn.textContent = "正在合成…";
+  try{
+    const img = new Image();
+    await new Promise((res, rej)=>{ img.onload=res; img.onerror=rej; img.src=current.url; });
+    const W = 768, H = 1024;
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
+    // paper background
+    ctx.fillStyle = "#FFF7E8"; ctx.fillRect(0,0,W,H);
+    // draw image covering top area, keep aspect
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const scale = Math.max(W/iw, 760/ih);
+    const dw = iw*scale, dh = ih*scale;
+    ctx.drawImage(img, (W-dw)/2, 0, dw, dh);
+    // bottom band
+    const bandY = 800;
+    ctx.fillStyle = "#FFF7E8"; ctx.fillRect(0, bandY, W, H-bandY);
+    ctx.strokeStyle = "#E85D3D"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(48, bandY+26); ctx.lineTo(W-48, bandY+26); ctx.stroke();
+    // caption
+    ctx.fillStyle = "#3A2E22"; ctx.textAlign = "center";
+    ctx.font = "bold 44px 'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
+    wrapText(ctx, "“" + current.zh + "”", W/2, bandY+84, W-96, 52);
+    ctx.fillStyle = "#7A6A58";
+    ctx.font = "26px 'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
+    wrapText(ctx, current.en, W/2, bandY+150, W-96, 34);
+    // footer
+    ctx.fillStyle = "#3A2E22";
+    ctx.font = "bold 34px 'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
+    ctx.fillText("日常以外", W/2, H-58);
+    ctx.fillStyle = "#B09B7E";
+    ctx.font = "20px 'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
+    ctx.fillText("B E Y O N D   T H E   E V E R Y D A Y", W/2, H-28);
+    const blob = await new Promise(res=>cv.toBlob(res, "image/png"));
+    if (!blob) throw new Error("canvas export failed");
+    saveBlob(blob, "日常以外-海报-" + current.seed + ".png");
+  }catch(err){
+    console.error(err);
+    // fallback: download the original image
+    saveBlob(current.blob, "日常以外-海报-" + current.seed + ".jpg");
+  }finally{
+    btn.textContent = "⬇ 下载海报";
+  }
+});
+function wrapText(ctx, text, x, y, maxW, lineH){
+  const chars = [...text]; let line = "", yy = y;
+  for (const ch of chars){
+    if (ctx.measureText(line + ch).width > maxW){ ctx.fillText(line, x, yy); line = ch; yy += lineH; }
+    else line += ch;
+  }
+  ctx.fillText(line, x, yy);
+}
+function saveBlob(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* ---------- history (in-memory only) ---------- */
+function pushHistory(){
+  if (!current) return;
+  history.unshift({ ...current });
+  if (history.length > 8) history.pop();
+  $("gallery").style.display = "block";
+  const box = $("thumbs"); box.innerHTML = "";
+  history.forEach((h, i)=>{
+    const f = document.createElement("figure");
+    const im = document.createElement("img");
+    im.src = h.url; im.alt = h.moment;
+    const cap = document.createElement("figcaption");
+    cap.textContent = h.moment;
+    f.appendChild(im); f.appendChild(cap);
+    f.onclick = ()=>{
+      current = h;
+      const pim = $("posterImg");
+      $("loadingBox").style.display = "none";
+      pim.style.display = "block"; pim.src = h.url;
+      $("capCn").textContent = "“" + h.zh + "”";
+      $("capEn").textContent = h.en;
+      $("capSrc").textContent = "文案来自本地文案库 · 图片由 Pollinations 生成";
+      $("captionBox").style.display = "block";
+      $("actionBtns").style.display = "flex";
+      $("result").scrollIntoView({ behavior:"smooth", block:"nearest" });
+    };
+    box.appendChild(f);
+  });
+}
+</script>
+</body>
+</html>
